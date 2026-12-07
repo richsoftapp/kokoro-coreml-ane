@@ -24,7 +24,9 @@ enum SpanishNum2Word {
         if value < 30 { return [units[value]] }
         if value < 100 {
             let rest = value % 10
-            return rest == 0 ? [tens[value / 10]] : [tens[value / 10], "y", units[rest]]
+            // 31~99는 한 낱말처럼 이어 읽는다(treinta y cinco → tɾˌAntaiθˈinko). `+`는 [[SpanishPhonemizer]]가
+            // 풀어, 앞 낱말의 강세를 부강세로 낮춰 붙인다.
+            return rest == 0 ? [tens[value / 10]] : [tens[value / 10] + "+y+" + units[rest]]
         }
         if value == 100 { return ["cien"] }
         if value < 1000 {

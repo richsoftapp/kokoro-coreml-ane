@@ -52,6 +52,19 @@ enum SpanishPhonemizer {
     }
 
     static func phones(forWord word: String, clauseFinal: Bool = false) -> [Phone] {
+        // `+`로 이은 합성 수사(cuarenta+y+dos): 낱말마다 따로 읽어 붙이고 마지막 낱말만 주강세를 남긴다.
+        if word.contains("+") {
+            let parts = word.split(separator: "+").map(String.init)
+            var joined: [Phone] = []
+            for (index, part) in parts.enumerated() {
+                var phones = part == "y" ? [Phone(symbol: "i", isNucleus: true)] : basePhones(forWord: part, suffixed: true)
+                if index < parts.count - 1 {
+                    for k in phones.indices where phones[k].stress == 1 { phones[k].stress = 2 }
+                }
+                joined += phones
+            }
+            return joined
+        }
         // -mente 부사는 어간과 접미사가 각각 강세를 가진다(rápidamente → rˈapiðamˈente).
         if word.count > 7, word.hasSuffix("mente") {
             return basePhones(forWord: String(word.dropLast(5)), suffixed: true)
@@ -114,7 +127,9 @@ enum SpanishPhonemizer {
                 if next == "r" { segs.append(.consonant("r")); i += 1 }
                 else if prev == nil || prev == "n" || prev == "l" || prev == "s" { segs.append(.consonant("r")) }
                 else { segs.append(.consonant("ɾ")) }
-            case "s": segs.append(.consonant("s"))
+            case "s":
+                // 외래어의 sh(show·flash)만 ʃ. 낱말 안의 s+h(deshonra)는 s다.
+                if next == "h", i == 0 || i == n - 2 { segs.append(.consonant("ʃ")); i += 1 } else { segs.append(.consonant("s")) }
             case "t": segs.append(.consonant("t"))
             case "w": segs.append(.consonant("w"))
             case "x":
@@ -129,6 +144,14 @@ enum SpanishPhonemizer {
             }
             i += 1
         }
+
+        // 외래어의 겹자음(jazz·rock)은 하나로 읽는다. cc(acción → kθ)·nn(innovar)은 서로 다른 소리라 그대로다.
+        var collapsed: [Seg] = []
+        for seg in segs {
+            if case .consonant(let s) = seg, case .consonant(let last)? = collapsed.last, s == last, s != "n" { continue }
+            collapsed.append(seg)
+        }
+        segs = collapsed
 
         // 모음 연쇄 → 음절핵·반모음.
         var out: [Phone] = []
@@ -151,8 +174,11 @@ enum SpanishPhonemizer {
                 if let last = out.indices.last, out[last].isNucleus {
                     out[last].symbol = falling(out[last].symbol, glide: "y")
                 }
-            case .vowel(let letter, let accent, _):
-                if isWeak(segs[k]), isVowelSeg(seg(k + 1)) {
+            case .vowel(let letter, let accent, let full):
+                if full, letter == "u", isVowelSeg(seg(k + 1)) {
+                    // ü + 모음: u를 따로 발음하되 강세 음절로는 세지 않는다(pingüino → piŋɡuˈino).
+                    out.append(Phone(symbol: "u", isNucleus: true, splitsDiphthong: true))
+                } else if isWeak(segs[k]), isVowelSeg(seg(k + 1)) {
                     // 상승 이중모음의 반모음(i·u + 모음)
                     let last = out.last, before = out.count >= 2 ? out[out.count - 2] : nil
                     let prev = last.flatMap { $0.isNucleus ? nil : $0.symbol }

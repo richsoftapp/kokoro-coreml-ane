@@ -60,7 +60,7 @@ struct SpanishG2PTests {
         ("21", ["veintiuno"]), ("100", ["cien"]), ("101", ["ciento", "uno"]),
         ("1.500", ["mil", "quinientos"]), ("2026", ["dos", "mil", "veintiséis"]),
         ("21000", ["veintiún", "mil"]), ("1000000", ["un", "millón"]),
-        ("3,14", ["tres", "coma", "catorce"]), ("0,05", ["cero", "coma", "cero", "cinco"]),
+        ("3,14", ["tres", "coma", "catorce"]), ("42", ["cuarenta+y+dos"]), ("0,05", ["cero", "coma", "cero", "cinco"]),
         ("007", ["cero", "cero", "siete"]),
     ])
     func numbers(raw: String, expected: [String]) {
@@ -91,6 +91,29 @@ struct SpanishG2PTests {
         #expect(tokens.map { ($0.phonemes ?? "") + $0.whitespace }.joined() == phonemes)
         let tokenizer = try Tokenizer.loadFromBundle()
         #expect(tokenizer.encode(phonemes, maxLength: 100_000).count == phonemes.count + 2)
+    }
+
+    @Test("읽기 정규화", arguments: [
+        ("Sale a las 8:30 y llega a las 14:05.", "sˈale a las ˈoʧo tɾˈAnta i ʎˈeɣa a las katˈoɾθe θˈeɾo θˈinko."),
+        ("Cuesta $99 o 12,50 €.", "kwˈesta noβˌɛntainwˈeβe ðˈolaɾes o ðˈoθe kˈoma θinkwˈɛnta ˈeʊɾos."),
+        ("El 75% aprobó.", "el setˌɛntaiθˈinko poɾ θjˈɛnto ˌapɾoβˈo."),
+        ("Bajó a -5 °C.", "baxˈo a mˈenos θˈinko ɣɾˈaðos θˈelsjus."),
+        ("El 3.º piso, puerta 2.ª.", "el teɾθˈeɾ pˈiso, pwˈeɾta seɣˈunda."),
+        ("Fue el 22/12/2025.", "fwˈe el βˌAntiðˈos ðe ðiθjˈembɾe ðe ðˈos mˈil βˌAntiθˈinko."),
+        ("Mide 1,75 m y pesa 1 kg.", "mˈiðe ˈuno kˈoma setˌɛntaiθˈinko mˈetɾos i pˈesa ˈun kˌiloɣɾˈamo."),
+        ("Felipe VI reinó en el siglo XXI.", "felˈipe sˈeksto rAnˈo en el sˈiɣlo βAntjˈuno."),
+        ("Isabel II y el Capítulo IV.", "ˌisaβˈel seɣˈunda i el kapˈitulo kwˈatɾo."),
+        ("El ADN, la ONU y la UE.", "el ˈa ðˈe ˈene, la ˈonu i la ˈu ˈe."),
+        ("Vive en EE. UU.", "bˈiβe en estˈaðos unˈiðos."),
+        ("Visita www.ejemplo.com.", "bisˈita ˈuβe ðˈoβle ˈuβe ðˈoβle ˈuβe ðˈoβle pˈunto exˈemplo pˈunto kˈom."),
+        ("C/ Mayor, n.º 5.", "kˈaʎe maʝˈoɾ, nˈumeɾo θˈinko."),
+        ("El art. 14, etc. Luego sigue.", "el aɾtˈikulo katˈoɾθe, etθˈeteɾa. luˈeɣo sˈiɣe."),
+        ("Pi vale 3,14159.", "pˈi βˈale tɾˈes kˈoma ˈuno kwˈatɾo ˈuno θˈinko nwˈeβe."),
+        ("El pingüino deshonra el show.", "el pˌiŋɡuˈino ðesˈonra el ʧˈow."),
+        ("MI VIDA EN EL MAR", "mi βˈiða en el mˈaɾ"),
+    ])
+    func normalization(text: String, expected: String) {
+        #expect(SpanishG2P().phonemize(text: text).0 == expected)
     }
 }
 
