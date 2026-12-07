@@ -52,6 +52,8 @@ public final class KokoroSevenStageEngine: @unchecked Sendable {
     }
 
     private let g2p: EnglishG2P
+    /// 스페인어 보이스(`e*`)용 G2P. 규칙 기반이라 자산·로드 비용이 없다.
+    private let spanishG2P = SpanishG2P()
     private let tokenizer: Tokenizer
     private let voiceStore: VoiceStore
 
@@ -146,7 +148,10 @@ public final class KokoroSevenStageEngine: @unchecked Sendable {
         let speed = Self.sanitizedSpeed(speed)
         // G2P의 두 번째 반환값(토큰)을 **버리지 않는다** — 기존 `Phonemizer` 프로토콜 경로가
         // `let (phonemes, _) = …`로 흘려보내던 그 값이 단어 타임스탬프의 절반이다.
-        let (phonemes, tokens) = g2p.phonemize(text: text)
+        // 보이스 ID의 언어 접두사로 G2P를 고른다 — 영어 G2P로 스페인어를 읽으면 전혀 다른 소리가 난다.
+        let (phonemes, tokens) = SpanishG2P.handles(voice: voice)
+            ? spanishG2P.phonemize(text: text)
+            : g2p.phonemize(text: text)
 
         var samples: [Float] = []
         var timestamps: [KokoroTokenTimestamp] = []
